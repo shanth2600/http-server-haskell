@@ -103,5 +103,5 @@ parseRequest :: BC.ByteString -> Either ParseError Request
 parseRequest = runParser request () ""
 
 testParse :: Either ParseError Request
-testParse = runParser request () "" "GET / HTTP/1.1\r\nHost: 192.168.0.1:4221\r\nUser-Agent: curl/8.7.1\r\nAccept: */*\r\n\r\n"
+testParse = runParser request () "" "GET / HTTP/1.1\r\nHost: 127.0.0.1:4221\r\nUser-Agent: curl/8.7.1\r\nAccept: */*\r\n\r\n"
 -- testParse = runParser request () "" "GET / HTTP/1.1\r\nHost: http://localhost:4221\r\nUser-Agent: curl/8.7.1\r\nAccept: */*\r\n\r\n"

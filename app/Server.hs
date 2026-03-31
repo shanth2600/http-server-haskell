@@ -56,7 +56,8 @@ run = do
         BC.putStrLn $ "Accepted connection from " <> BC.pack (show clientAddr) <> "."
         -- Handle the clientSocket as needed...
         req <- recv clientSocket req_size_limit
+        -- error $ show req
         resp <- handleRequest req
-        -- sendAll clientSocket (BC.pack . show $ resp)
+        sendAll clientSocket (BC.pack . show $ resp)
     
         close clientSocket
