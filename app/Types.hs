@@ -22,7 +22,7 @@ data Request = Request {
   reqPath :: FilePath,
   httpVersion :: String,
   hostAddr :: (String, PortNumber),
-  userAgent :: String,
+  userAgent :: Maybe String,
   mediaType :: String,
   reqBody :: String
 } deriving (Show)
