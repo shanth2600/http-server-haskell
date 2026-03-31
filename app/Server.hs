@@ -15,19 +15,33 @@ import Debug.Trace
 
 import Types
 import Parser
-import System.Exit (die)
+import Data.List (isPrefixOf)
+import Data.Char (isSpace)
 
 req_size_limit :: Int
 req_size_limit = 4096
 
+processPath :: FilePath -> IO Response
+processPath path
+  | path == "/"               = return okResponse
+  | "/echo/" `isPrefixOf` path = 
+    let msg = takeUntil isSpace . strip "/echo/" $ path
+    in return okResponse {httpResponse = Just msg}
+  | otherwise                 = return notFoundResponse
+  where
+    strip :: String -> String -> String
+    strip pre = drop (length pre)
+    takeUntil :: (a -> Bool) -> [a] -> [a]
+    takeUntil p = foldr (\x ys -> x : if p x then [] else ys) []
+  
+
 
 handleRequest :: BC.ByteString -> IO Response
-handleRequest reqStr = trace (show reqStr) $
+handleRequest reqStr =
   case parseRequest reqStr of
     Left _ -> return notFoundResponse
-    Right req -> case reqPath req of
-      "/" -> return okResponse
-      _   -> return notFoundResponse
+    Right req -> processPath req.reqPath
+    
 
 
 run :: IO ()

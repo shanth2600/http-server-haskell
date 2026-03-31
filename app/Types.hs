@@ -6,13 +6,21 @@ module Types where
 import Text.Printf (printf)
 import Data.Maybe (fromMaybe)
 import Network.Socket ( SockAddr, PortNumber )
+import Data.List (intercalate)
 
+data Header = ContentType String | ContentLength Int
+  deriving Eq
+
+instance Show Header where
+  show (ContentType typ) = "Content-Type: " ++ typ
+  show (ContentLength i) = "Content-Length: " ++ show i
 
 data Response = Response {
   httpVersion :: String,
   httpStatusCode :: Int,
   httpMsg :: Maybe String,
-  httpHeaders :: [String]
+  httpHeaders :: [Header],
+  httpResponse :: Maybe String
 }
 
 data RequestType = GET | POST | DELETE deriving (Eq, Show)
@@ -29,18 +37,24 @@ data Request = Request {
 
 instance Show Response where
   show res =
-    printf "HTTP/%s %d %s\r\n%s\r\n"
+    printf "HTTP/%s %d %s\r\n%s\r\n%s"
       res.httpVersion
       res.httpStatusCode
       (fromMaybe "" res.httpMsg)
-      ("" :: String)
+      (showHeaders res.httpHeaders)
+      (fromMaybe "" res.httpResponse)
+
+showHeaders :: [Header] -> String
+showHeaders = intercalate "\r\n" . map show
+
 
 okResponse :: Response
 okResponse = Response {
   httpVersion = "1.1",
   httpStatusCode = 200,
   httpMsg = Just "OK",
-  httpHeaders = []
+  httpHeaders = [],
+  httpResponse = Nothing
 }
 
 notFoundResponse :: Response
@@ -48,5 +62,6 @@ notFoundResponse = Response {
   httpVersion = "1.1",
   httpStatusCode = 404,
   httpMsg = Just "Not Found",
-  httpHeaders = []
+  httpHeaders = [],
+  httpResponse = Nothing
 }

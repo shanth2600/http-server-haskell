@@ -82,8 +82,7 @@ reqPath' = do
 
 request :: Parser Request
 request = do
-  reqTy <- requestType
-  _ <- space
+  reqTy <- requestType <* space
   path <- reqPath'
   httpVer <- httpVersion'
   hostAd <- hostAddr'
