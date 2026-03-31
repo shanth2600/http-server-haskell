@@ -42,6 +42,7 @@ processPath req path
 
 handleRequest :: BC.ByteString -> IO Response
 handleRequest reqStr =
+  trace (show reqStr) $
   case parseRequest reqStr of
     Left _    -> return notFoundResponse
     Right req -> processPath req req.reqPath
