@@ -22,7 +22,7 @@ req_size_limit = 4096
 
 
 handleRequest :: BC.ByteString -> IO Response
-handleRequest reqStr = trace (show reqStr) $
+handleRequest reqStr =
   case parseRequest reqStr of
     Left error -> die . show $ error
     Right req -> case reqPath req of
