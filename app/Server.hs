@@ -72,12 +72,12 @@ run = do
     bind serverSocket $ addrAddress $ head addrInfo
     listen serverSocket 5
 
-    error "lol"
     
     -- Accept connections and handle them forever
     forever $ do
         (clientSocket, clientAddr) <- accept serverSocket        
         BC.putStrLn $ "Accepted connection from " <> BC.pack (show clientAddr) <> "."
+        error "lol"
         -- Handle the clientSocket as needed...
         req <- recv clientSocket req_size_limit
         resp <- handleRequest req
