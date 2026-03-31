@@ -55,6 +55,7 @@ run = do
     -- Accept connections and handle them forever
     forever $ do
         (clientSocket, clientAddr) <- accept serverSocket
+        setSocketOption clientSocket ReuseAddr 1
         BC.putStrLn $ "Accepted connection from " <> BC.pack (show clientAddr) <> "."
         -- Handle the clientSocket as needed...
         req <- recv clientSocket req_size_limit
