@@ -13,9 +13,12 @@ import Text.Parsec
       runParser,
       try,
       ParseError,
-      Parsec, sepBy1 )
-import Data.IP      
-import Network.Socket ( SockAddr (..), PortNumber )      
+      sepBy,
+      Parsec,
+      sepBy1
+    )
+
+import Network.Socket ( SockAddr (..), PortNumber )
 import Data.List (intercalate)
 import Text.Parser.Combinators (many)
 
@@ -23,21 +26,29 @@ type Parser = Parsec BC.ByteString ()
 
 
 requestType :: Parser RequestType
-requestType = 
+requestType =
   (string "GET" >> return GET)       <|>
   (string "POST" >> return POST)     <|>
   (string "DELETE" >> return DELETE)
 
-hostAddr' :: Parser SockAddr  
+hostAddr' :: Parser (String,PortNumber)
 hostAddr' = do
   _ <- string "Host: "
-  ipAd <- ipAddr
+  host <- intercalate "." <$> many1 alphaNum `sepBy` char '.'
   _ <- char ':'
   port <- many1 digit <* try (string "\r\n")
-  return $ SockAddrInet (read port :: PortNumber) (toHostAddress (read ipAd :: IPv4))
-  where
-    ipAddr :: Parser String
-    ipAddr = intercalate "." <$> many1 digit `sepBy1` string "."
+  return (host, read port :: PortNumber)
+
+-- hostAddr' :: Parser SockAddr  
+-- hostAddr' = do
+--   _ <- string "Host: "
+--   ipAd <- ipAddr
+--   _ <- char ':'
+--   port <- many1 digit <* try (string "\r\n")
+--   return $ SockAddrInet (read port :: PortNumber) (toHostAddress (read ipAd :: IPv4))
+--   where
+--     ipAddr :: Parser String
+--     ipAddr = intercalate "." <$> many1 digit `sepBy1` string "."
 
 -- "GET / HTTP/1.1\r\nHost: 127.0.0.1:4221\r\nUser-Agent: curl/8.7.1\r\nAccept: */*\r\n\r\n"
 
@@ -60,7 +71,7 @@ httpVersion' = do
     verNo :: Parser String
     verNo = many1 alphaNum <> string "." <> many1 alphaNum
 
-reqPath' :: Parser FilePath    
+reqPath' :: Parser FilePath
 reqPath' = do
   _ <- char '/'
   path <- intercalate "/" <$> many (alphaNum <|> char '.') `sepBy1` string "/"
@@ -79,15 +90,15 @@ request = do
   return $
     Request { reqType = reqTy,
               reqPath = path,
-              httpVersion = httpVer, 
-              hostAddr = hostAd, 
+              httpVersion = httpVer,
+              hostAddr = hostAd,
               userAgent = usrAgt,
               mediaType = "",
               reqBody = ""
             }
 
 parseRequest :: BC.ByteString -> Either ParseError Request
-parseRequest = runParser request () "" 
+parseRequest = runParser request () ""
 
 testParse :: Either ParseError Request
 testParse = runParser request () "" "GET / HTTP/1.1\r\nHost: 127.0.0.1:4221\r\nUser-Agent: curl/8.7.1\r\nAccept: */*\r\n\r\n"

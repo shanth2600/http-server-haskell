@@ -57,6 +57,6 @@ run = do
         -- Handle the clientSocket as needed...
         req <- recv clientSocket req_size_limit
         resp <- handleRequest req
-        sendAll clientSocket (BC.pack . show $ resp)
+        -- sendAll clientSocket (BC.pack . show $ resp)
     
         close clientSocket

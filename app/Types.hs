@@ -5,7 +5,7 @@ module Types where
 
 import Text.Printf (printf)
 import Data.Maybe (fromMaybe)
-import Network.Socket ( SockAddr )
+import Network.Socket ( SockAddr, PortNumber )
 
 
 data Response = Response {
@@ -21,7 +21,7 @@ data Request = Request {
   reqType :: RequestType,
   reqPath :: FilePath,
   httpVersion :: String,
-  hostAddr :: SockAddr,
+  hostAddr :: (String, PortNumber),
   userAgent :: String,
   mediaType :: String,
   reqBody :: String
