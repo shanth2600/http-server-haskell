@@ -32,6 +32,7 @@ handleRequest reqStr = trace (show reqStr) $
 
 run :: IO ()
 run = do
+  error "lol"
     -- Disable output buffering
     hSetBuffering stdout NoBuffering
     hSetBuffering stderr NoBuffering
