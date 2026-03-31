@@ -78,7 +78,7 @@ request = do
   reqTy <- requestType <* space
   path <- reqPath'
   httpVer <- httpVersion'
-  hostAd <- hostAddr'
+  hostAd <- optionMaybe hostAddr'
   _ <- optionMaybe $ string "Accept: */*\r\n"
   usrAgt <- optionMaybe userAgent'
   _ <- many anyChar
@@ -96,5 +96,5 @@ parseRequest :: BC.ByteString -> Either ParseError Request
 parseRequest = runParser request () ""
 
 testParse :: Either ParseError Request
-testParse = runParser request () "" "GET /user-agent HTTP/1.1\r\nHost: localhost:4221\r\nAccept: */*\r\nUser-Agent: raspberry/banana-strawberry\r\n\r\n"
+testParse = runParser request () "" "GET / HTTP/1.1\r\n\r\n"
 -- testParse = runParser request () "" "GET /rasberry HTTP/1.1\r\nHost: http://localhost:4221\r\nUser-Agent: curl/8.7.1\r\nAccept: */*\r\n\r\n"

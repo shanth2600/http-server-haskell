@@ -29,7 +29,7 @@ data Request = Request {
   reqType :: RequestType,
   reqPath :: FilePath,
   httpVersion :: String,
-  hostAddr :: (String, PortNumber),
+  hostAddr :: Maybe (String, PortNumber),
   userAgent :: Maybe String,
   mediaType :: String,
   reqBody :: String
