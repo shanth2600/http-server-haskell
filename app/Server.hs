@@ -24,7 +24,7 @@ req_size_limit = 4096
 handleRequest :: BC.ByteString -> IO Response
 handleRequest reqStr = trace (show reqStr) $
   case parseRequest reqStr of
-    Left error -> die . show $ error
+    Left _ -> return notFoundResponse
     Right req -> case reqPath req of
       "/" -> return okResponse
       _   -> return notFoundResponse
@@ -49,13 +49,13 @@ run = do
     addrInfo <- getAddrInfo Nothing (Just host) (Just port)
     
     serverSocket <- socket (addrFamily $ head addrInfo) Stream defaultProtocol
+    setSocketOption serverSocket ReuseAddr 1
     bind serverSocket $ addrAddress $ head addrInfo
     listen serverSocket 5
     
     -- Accept connections and handle them forever
-    do
-        (clientSocket, clientAddr) <- accept serverSocket
-        setSocketOption clientSocket ReuseAddr 1
+    forever $ do
+        (clientSocket, clientAddr) <- accept serverSocket        
         BC.putStrLn $ "Accepted connection from " <> BC.pack (show clientAddr) <> "."
         -- Handle the clientSocket as needed...
         req <- recv clientSocket req_size_limit
