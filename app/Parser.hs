@@ -21,6 +21,7 @@ import Text.Parsec
 import Network.Socket ( SockAddr (..), PortNumber )
 import Data.List (intercalate)
 import Text.Parser.Combinators (many)
+import Text.Parsec.Combinator (optionMaybe)
 
 type Parser = Parsec BC.ByteString ()
 
@@ -34,23 +35,24 @@ requestType =
 hostAddr' :: Parser (String,PortNumber)
 hostAddr' = do
   _ <- string "Host: "
-  host <- intercalate "." <$> many1 alphaNum `sepBy` char '.'
-  _ <- char ':'
+  url <- url'
+  -- _ <- char ':'
   port <- many1 digit <* try (string "\r\n")
-  return (host, read port :: PortNumber)
+  return (url, read port :: PortNumber)
 
--- hostAddr' :: Parser SockAddr  
--- hostAddr' = do
---   _ <- string "Host: "
---   ipAd <- ipAddr
---   _ <- char ':'
---   port <- many1 digit <* try (string "\r\n")
---   return $ SockAddrInet (read port :: PortNumber) (toHostAddress (read ipAd :: IPv4))
---   where
---     ipAddr :: Parser String
---     ipAddr = intercalate "." <$> many1 digit `sepBy1` string "."
+-- 127.0.0.1:4221
+-- http://localhost:4221
 
--- "GET / HTTP/1.1\r\nHost: 127.0.0.1:4221\r\nUser-Agent: curl/8.7.1\r\nAccept: */*\r\n\r\n"
+url' :: Parser String  
+url' = do
+  proto <- optionMaybe (string "http")  <> optionMaybe (string "s")
+  case proto of
+    Nothing -> domain
+    Just proto' ->  pure proto' <> string "://" <> domain
+  where
+    domain :: Parser String
+    domain = intercalate "." <$> many1 alphaNum `sepBy` char '.' <* char ':'
+
 
 userAgent' :: Parser String
 userAgent' = do
@@ -101,4 +103,5 @@ parseRequest :: BC.ByteString -> Either ParseError Request
 parseRequest = runParser request () ""
 
 testParse :: Either ParseError Request
-testParse = runParser request () "" "GET / HTTP/1.1\r\nHost: 127.0.0.1:4221\r\nUser-Agent: curl/8.7.1\r\nAccept: */*\r\n\r\n"
+testParse = runParser request () "" "GET / HTTP/1.1\r\nHost: 192.168.0.1:4221\r\nUser-Agent: curl/8.7.1\r\nAccept: */*\r\n\r\n"
+-- testParse = runParser request () "" "GET / HTTP/1.1\r\nHost: http://localhost:4221\r\nUser-Agent: curl/8.7.1\r\nAccept: */*\r\n\r\n"
