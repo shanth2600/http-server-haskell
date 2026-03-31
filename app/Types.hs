@@ -45,7 +45,7 @@ instance Show Response where
       (fromMaybe "" res.httpResponse)
 
 showHeaders :: [Header] -> String
-showHeaders = intercalate "\r\n" . map show
+showHeaders = (++ "\r\n") . intercalate "\r\n" . map show
 
 
 okResponse :: Response
