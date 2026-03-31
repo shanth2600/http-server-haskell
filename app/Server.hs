@@ -27,7 +27,8 @@ processPath req path
   | "/echo/" `isPrefixOf` path      = 
     let msg = takeUntil isSpace . strip "/echo/" $ path
     in return (msgReponse msg)
-  | "/user-agent" `isPrefixOf` path = return $ handleMaybeMessage req.userAgent
+  | "/user-agent" `isPrefixOf` path =
+    return $ handleMaybeMessage req.userAgent
   | otherwise                       = return notFoundResponse
   where
     handleMaybeMessage :: Maybe String -> Response
@@ -42,7 +43,7 @@ processPath req path
 handleRequest :: BC.ByteString -> IO Response
 handleRequest reqStr =
   case parseRequest reqStr of
-    Left _ -> return notFoundResponse
+    Left _    -> return notFoundResponse
     Right req -> processPath req req.reqPath
     
 

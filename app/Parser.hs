@@ -36,7 +36,6 @@ hostAddr' :: Parser (String,PortNumber)
 hostAddr' = do
   _ <- string "Host: "
   url <- url'
-  -- _ <- char ':'
   port <- many1 digit <* try (string "\r\n")
   return (url, read port :: PortNumber)
 
@@ -57,12 +56,7 @@ url' = do
 userAgent' :: Parser String
 userAgent' = do
   _ <- string "User-Agent: "
-  agt <- many1 alphaNum <* string "/"
-  ver <- agtVer <* string "\r\n"
-  return $ agt ++ "/" ++ ver
-  where
-    agtVer :: Parser String
-    agtVer = intercalate "." <$> many1 digit `sepBy1` string "."
+  many (noneOf "\r\n") <* string "\r\n"
 
 httpVersion' :: Parser String
 httpVersion' = do
@@ -76,8 +70,7 @@ httpVersion' = do
 reqPath' :: Parser FilePath
 reqPath' = do
   _ <- char '/'
-  path <- intercalate "/" <$> many (alphaNum <|> char '.') `sepBy` string "/"
-  _ <- space
+  path <- intercalate "/" <$> many (noneOf " ") `sepBy` string "/" <* space
   return $ "/" ++ path
 
 request :: Parser Request
@@ -86,6 +79,7 @@ request = do
   path <- reqPath'
   httpVer <- httpVersion'
   hostAd <- hostAddr'
+  _ <- string "Accept: */*\r\n"
   usrAgt <- optionMaybe userAgent'
   _ <- many anyChar
   return $
@@ -102,5 +96,5 @@ parseRequest :: BC.ByteString -> Either ParseError Request
 parseRequest = runParser request () ""
 
 testParse :: Either ParseError Request
-testParse = runParser request () "" "GET /pear HTTP/1.1\r\nHost: localhost:4221\r\n\r\n"
+testParse = runParser request () "" "GET /user-agent HTTP/1.1\r\nHost: localhost:4221\r\nAccept: */*\r\nUser-Agent: raspberry/banana-strawberry\r\n\r\n"
 -- testParse = runParser request () "" "GET /rasberry HTTP/1.1\r\nHost: http://localhost:4221\r\nUser-Agent: curl/8.7.1\r\nAccept: */*\r\n\r\n"
