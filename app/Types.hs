@@ -57,6 +57,12 @@ okResponse = Response {
   httpResponse = Nothing
 }
 
+msgReponse :: String -> Response
+msgReponse msg = okResponse {
+  httpResponse = Just msg,
+  httpHeaders = [ContentType "text/plain", ContentLength (length msg)]
+}
+
 notFoundResponse :: Response
 notFoundResponse = Response {
   httpVersion = "1.1",

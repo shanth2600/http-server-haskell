@@ -26,7 +26,7 @@ processPath path
   | path == "/"               = return okResponse
   | "/echo/" `isPrefixOf` path = 
     let msg = takeUntil isSpace . strip "/echo/" $ path
-    in return okResponse {httpResponse = Just msg}
+    in return (msgReponse msg)
   | otherwise                 = return notFoundResponse
   where
     strip :: String -> String -> String
