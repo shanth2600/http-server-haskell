@@ -11,6 +11,8 @@ import Network.Socket
 import Network.Socket.ByteString (sendAll, recv)
 import System.IO (BufferMode (NoBuffering), hSetBuffering, stdout, stderr)
 
+import Debug.Trace
+
 import Types
 import Parser
 import System.Exit (die)
@@ -20,7 +22,7 @@ req_size_limit = 4096
 
 
 handleRequest :: BC.ByteString -> IO Response
-handleRequest reqStr = 
+handleRequest reqStr = trace (show reqStr) $
   case parseRequest reqStr of
     Left error -> die . show $ error
     Right req -> case reqPath req of
@@ -56,7 +58,6 @@ run = do
         BC.putStrLn $ "Accepted connection from " <> BC.pack (show clientAddr) <> "."
         -- Handle the clientSocket as needed...
         req <- recv clientSocket req_size_limit
-        -- error $ show req
         resp <- handleRequest req
         sendAll clientSocket (BC.pack . show $ resp)
     
