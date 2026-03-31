@@ -21,14 +21,17 @@ import Data.Char (isSpace)
 req_size_limit :: Int
 req_size_limit = 4096
 
-processPath :: FilePath -> IO Response
-processPath path
-  | path == "/"               = return okResponse
-  | "/echo/" `isPrefixOf` path = 
+processPath :: Request -> FilePath -> IO Response
+processPath req path
+  | path == "/"                     = return okResponse
+  | "/echo/" `isPrefixOf` path      = 
     let msg = takeUntil isSpace . strip "/echo/" $ path
     in return (msgReponse msg)
-  | otherwise                 = return notFoundResponse
+  | "/user-agent" `isPrefixOf` path = return $ handleMaybeMessage req.userAgent
+  | otherwise                       = return notFoundResponse
   where
+    handleMaybeMessage :: Maybe String -> Response
+    handleMaybeMessage = maybe notFoundResponse msgReponse
     strip :: String -> String -> String
     strip pre = drop (length pre)
     takeUntil :: (a -> Bool) -> [a] -> [a]
@@ -40,7 +43,7 @@ handleRequest :: BC.ByteString -> IO Response
 handleRequest reqStr =
   case parseRequest reqStr of
     Left _ -> return notFoundResponse
-    Right req -> processPath req.reqPath
+    Right req -> processPath req req.reqPath
     
 
 
