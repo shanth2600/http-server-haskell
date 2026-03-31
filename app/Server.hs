@@ -77,9 +77,9 @@ run = do
     forever $ do
         (clientSocket, clientAddr) <- accept serverSocket        
         BC.putStrLn $ "Accepted connection from " <> BC.pack (show clientAddr) <> "."
-        error "lol"
         -- Handle the clientSocket as needed...
         req <- recv clientSocket req_size_limit
+        error "lol"
         resp <- handleRequest req
         sendAll clientSocket (BC.pack . show $ resp)
     
