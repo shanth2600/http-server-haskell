@@ -37,7 +37,7 @@ data Request = Request {
 
 instance Show Response where
   show res =
-    printf "HTTP/%s %d %s\r\n%s\r\n%s"
+    printf "HTTP/%s %d %s\r\n%s\r\n%s\r\n"
       res.httpVersion
       res.httpStatusCode
       (fromMaybe "" res.httpMsg)
