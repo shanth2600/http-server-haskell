@@ -1,39 +1,32 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE DuplicateRecordFields #-}
+{- HLINT ignore "Use camelCase" -}
 
-module HTTP where
+module Server where
 
-import Data.Maybe (fromMaybe)
 import Control.Monad (forever)
 import qualified Data.ByteString.Char8 as BC
 import Network.Socket
-import Network.Socket.ByteString (sendAll)
+import Network.Socket.ByteString (sendAll, recv)
 import System.IO (BufferMode (NoBuffering), hSetBuffering, stdout, stderr)
-import Text.Printf (printf)
 
-data Response = Response {
-  httpVersion :: String,
-  httpStatusCode :: Int,
-  httpMsg :: Maybe String,
-  httpHeaders :: [String]
-}
+import Types
+import Parser
+import System.Exit (die)
 
-instance Show Response where
-  show res = 
-    printf "HTTP/%s %d %s\r\n%s\r\n" 
-      (res.httpVersion)
-      (res.httpStatusCode)
-      (fromMaybe "" res.httpMsg)
-      ("" :: String)
+req_size_limit :: Int
+req_size_limit = 4096
 
-okResponse :: Response 
-okResponse = Response {
-  httpVersion = "1.1",
-  httpStatusCode = 200,
-  httpMsg = Just "OK",
-  httpHeaders = []
-}
+
+handleRequest :: BC.ByteString -> IO Response
+handleRequest reqStr = 
+  case parseRequest reqStr of
+    Left error -> die . show $ error
+    Right req -> case reqPath req of
+      "/" -> return okResponse
+      _   -> return notFoundResponse
+
 
 run :: IO ()
 run = do
@@ -62,6 +55,8 @@ run = do
         (clientSocket, clientAddr) <- accept serverSocket
         BC.putStrLn $ "Accepted connection from " <> BC.pack (show clientAddr) <> "."
         -- Handle the clientSocket as needed...
-        sendAll clientSocket (BC.pack . show $ okResponse)
+        req <- recv clientSocket req_size_limit
+        resp <- handleRequest req
+        sendAll clientSocket (BC.pack . show $ resp)
     
         close clientSocket

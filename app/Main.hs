@@ -1,7 +1,7 @@
 
 module Main (main) where
 
-import HTTP
+import Server (run)
 
 main :: IO ()
 main = run
