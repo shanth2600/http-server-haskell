@@ -53,7 +53,7 @@ run = do
     listen serverSocket 5
     
     -- Accept connections and handle them forever
-    forever $ do
+    do
         (clientSocket, clientAddr) <- accept serverSocket
         setSocketOption clientSocket ReuseAddr 1
         BC.putStrLn $ "Accepted connection from " <> BC.pack (show clientAddr) <> "."
