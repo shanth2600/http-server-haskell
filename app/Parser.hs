@@ -79,7 +79,7 @@ request = do
   path <- reqPath'
   httpVer <- httpVersion'
   hostAd <- hostAddr'
-  _ <- string "Accept: */*\r\n"
+  _ <- optionMaybe $ string "Accept: */*\r\n"
   usrAgt <- optionMaybe userAgent'
   _ <- many anyChar
   return $
