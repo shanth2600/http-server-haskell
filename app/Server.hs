@@ -17,19 +17,20 @@ import Types
 import Parser
 import Data.List (isPrefixOf)
 import Data.Char (isSpace)
+import System.Exit (die)
 
 req_size_limit :: Int
 req_size_limit = 4096
 
 processPath :: Request -> FilePath -> IO Response
-processPath req path
-  | path == "/"                     = return okResponse
-  | "/echo/" `isPrefixOf` path      = 
-    let msg = takeUntil isSpace . strip "/echo/" $ path
-    in return (msgReponse msg)
-  | "/user-agent" `isPrefixOf` path =
-    return $ handleMaybeMessage req.userAgent
-  | otherwise                       = return notFoundResponse
+processPath req path = die ("lol")
+  -- | path == "/"                     = return okResponse
+  -- | "/echo/" `isPrefixOf` path      = 
+  --   let msg = takeUntil isSpace . strip "/echo/" $ path
+  --   in return (msgReponse msg)
+  -- | "/user-agent" `isPrefixOf` path =
+  --   return $ handleMaybeMessage req.userAgent
+  -- | otherwise                       = return notFoundResponse
   where
     handleMaybeMessage :: Maybe String -> Response
     handleMaybeMessage = maybe notFoundResponse msgReponse
@@ -78,7 +79,7 @@ run = do
         BC.putStrLn $ "Accepted connection from " <> BC.pack (show clientAddr) <> "."
         -- Handle the clientSocket as needed...
         req <- recv clientSocket req_size_limit
-        resp <- trace (show req) $ handleRequest req
+        resp <- handleRequest req
         sendAll clientSocket (BC.pack . show $ resp)
     
         close clientSocket
