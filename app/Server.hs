@@ -51,7 +51,6 @@ handleRequest reqStr =
 
 run :: IO ()
 run = do
-    error "lol"
     -- Disable output buffering
     hSetBuffering stdout NoBuffering
     hSetBuffering stderr NoBuffering
@@ -72,6 +71,8 @@ run = do
     setSocketOption serverSocket ReuseAddr 1
     bind serverSocket $ addrAddress $ head addrInfo
     listen serverSocket 5
+
+    error "lol"
     
     -- Accept connections and handle them forever
     forever $ do
