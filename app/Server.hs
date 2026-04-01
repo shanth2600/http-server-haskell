@@ -65,7 +65,7 @@ handleFiles req fl = do
           ] 
       }
     POST -> do
-      _ <- liftIO $ writeFile fullPath req.body
+      _ <- liftIO $ writeFile fullPath req.reqBody
       return Response {
         httpVersion = "1.1",
         httpStatusCode = 201,
