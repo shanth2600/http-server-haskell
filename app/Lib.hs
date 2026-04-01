@@ -13,4 +13,4 @@ type Server a = ExceptT ServerError (ReaderT Options IO) a
 directory :: Server (Maybe FilePath)
 directory = asks optDir
 
-data ServerError = FileNotFoundError
+data ServerError = FileNotFoundError | InvalidRequest

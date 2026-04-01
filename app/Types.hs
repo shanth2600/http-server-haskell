@@ -5,7 +5,7 @@ module Types where
 
 import Text.Printf (printf)
 import Data.Maybe (fromMaybe)
-import Network.Socket ( SockAddr, PortNumber )
+import Network.Socket ( PortNumber )
 import Data.List (intercalate)
 
 data Header = ContentType String | ContentLength Int
@@ -31,6 +31,7 @@ data Request = Request {
   httpVersion :: String,
   hostAddr :: Maybe (String, PortNumber),
   userAgent :: Maybe String,
+  httpHeaders :: [Header],
   mediaType :: String,
   reqBody :: String
 } deriving (Show)

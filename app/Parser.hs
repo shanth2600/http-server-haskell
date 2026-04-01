@@ -52,6 +52,8 @@ url' = do
     domain :: Parser String
     domain = intercalate "." <$> many1 alphaNum `sepBy` char '.' <* char ':'
 
+line :: Parser String
+line = manyTill anyChar (try (string "\r\n"))
 
 userAgent' :: Parser String
 userAgent' = do
@@ -73,6 +75,11 @@ reqPath' = do
   path <- intercalate "/" <$> many (noneOf " ") `sepBy` string "/" <* space
   return $ "/" ++ path
 
+header' :: Parser Header
+header' = 
+  try (ContentType <$> (string "Content-Type: " *> line)) <|>
+  ContentLength <$> (string "Content-Length: " *> (read <$> line))
+
 request :: Parser Request
 request = do
   reqTy <- requestType <* space
@@ -81,20 +88,22 @@ request = do
   hostAd <- optionMaybe hostAddr'
   _ <- optionMaybe $ string "Accept: */*\r\n"
   usrAgt <- optionMaybe userAgent'
-  _ <- many anyChar
+  hdrs <- many header'
+  body <- many anyChar
   return $
     Request { reqType = reqTy,
               reqPath = path,
               httpVersion = httpVer,
               hostAddr = hostAd,
               userAgent = usrAgt,
+              httpHeaders = hdrs,
               mediaType = "",
-              reqBody = ""
+              reqBody = body
             }
 
 parseRequest :: BC.ByteString -> Either ParseError Request
 parseRequest = runParser request () ""
 
-testParse :: Either ParseError Request
-testParse = runParser request () "" "GET / HTTP/1.1\r\nHost: localhost:4221\r\n\r\n"
+-- testParse :: Either ParseError Request
+testParse = runParser (many header') () "" ""
 -- testParse = runParser request () "" "GET /rasberry HTTP/1.1\r\nHost: http://localhost:4221\r\nUser-Agent: curl/8.7.1\r\nAccept: */*\r\n\r\n"

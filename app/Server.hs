@@ -1,6 +1,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE DuplicateRecordFields #-}
+{-# OPTIONS_GHC -Wno-ambiguous-fields #-}
 {- HLINT ignore "Use if" -}
 {- HLINT ignore "Use camelCase" -}
 
@@ -19,7 +20,6 @@ import System.IO (BufferMode (NoBuffering), hSetBuffering, stdout, stderr)
 import System.Directory
 import System.FilePath ((</>))
 
-import Debug.Trace
 
 import Types
 import Parser
@@ -30,17 +30,18 @@ req_size_limit :: Int
 req_size_limit = 4096
 
 
-processPath :: Request -> FilePath -> Server Response
-processPath req path
+processPath :: Request -> Server Response
+processPath req
   | path == "/"                     = return okResponse
   | "/echo/" `isPrefixOf` path      = 
     let msg = takeUntil isSpace . strip "/echo/" $ path
     in return (msgReponse msg)
   | "/user-agent" `isPrefixOf` path =
     return $ handleMaybeMessage req.userAgent
-  | "/files/" `isPrefixOf` path     = handleFiles (strip "/files/" path)
+  | "/files/" `isPrefixOf` path     = handleFiles req (strip "/files/" path)
   | otherwise                       = return notFoundResponse
   where
+    path = req.reqPath
     handleMaybeMessage :: Maybe String -> Response
     handleMaybeMessage = maybe notFoundResponse msgReponse
     strip :: String -> String -> String
@@ -49,18 +50,22 @@ processPath req path
     takeUntil p = foldr (\x ys -> x : if p x then [] else ys) []
   
 
-handleFiles :: FilePath -> Server Response
-handleFiles fl = do
+handleFiles :: Request -> FilePath -> Server Response
+handleFiles req fl = do
   dir <- handleDirectoryOpt
   let fullPath = dir </> fl
-  guardFileExists fullPath
-  contents <- liftIO $ readFile fullPath
-  return $ (msgReponse contents) {
-    httpHeaders = 
-      [ContentType "application/octet-stream",
-       ContentLength (length contents)
-      ] 
-  }
+  case req.reqType of
+    GET -> do
+      guardFileExists fullPath
+      contents <- liftIO $ readFile fullPath
+      return $ (msgReponse contents) {
+        httpHeaders = 
+          [ContentType "application/octet-stream",
+           ContentLength (length contents)
+          ] 
+      }
+    POST -> undefined
+    _ -> throwError InvalidRequest
     where
       guardFileExists :: FilePath -> Server ()
       guardFileExists filePath = do
@@ -77,7 +82,8 @@ handleRequest :: Options -> BC.ByteString -> IO Response
 handleRequest opts reqStr =
   case parseRequest reqStr of
     Left _    -> return notFoundResponse
-    Right req -> runServer (processPath req req.reqPath)
+    Right req -> error $ show req
+      -- runServer (processPath req)
   where
     runServer server = do
       res <- runReaderT (runExceptT server) opts
