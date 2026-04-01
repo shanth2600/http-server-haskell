@@ -64,13 +64,21 @@ handleFiles req fl = do
            ContentLength (length contents)
           ] 
       }
-    POST -> undefined
+    POST -> do
+      _ <- liftIO $ writeFile fullPath req.body
+      return Response {
+        httpVersion = "1.1",
+        httpStatusCode = 201,
+        httpMsg = Just "Created",
+        httpHeaders = [],
+        httpResponse = Nothing
+      }
     _ -> throwError InvalidRequest
     where
       guardFileExists :: FilePath -> Server ()
       guardFileExists filePath = do
-        filExists <- liftIO $ doesFileExist filePath
-        if filExists then return () else throwError FileNotFoundError
+        fileExists <- liftIO $ doesFileExist filePath
+        if fileExists then return () else throwError FileNotFoundError
       handleDirectoryOpt :: Server FilePath
       handleDirectoryOpt = 
         directory >>= 
@@ -82,8 +90,7 @@ handleRequest :: Options -> BC.ByteString -> IO Response
 handleRequest opts reqStr =
   case parseRequest reqStr of
     Left _    -> return notFoundResponse
-    Right req -> error $ show req
-      -- runServer (processPath req)
+    Right req -> runServer (processPath req)
   where
     runServer server = do
       res <- runReaderT (runExceptT server) opts
