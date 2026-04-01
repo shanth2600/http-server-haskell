@@ -5,6 +5,7 @@
 
 module Server where
 
+import Control.Concurrent
 import Control.Monad (forever)
 import qualified Data.ByteString.Char8 as BC
 import Network.Socket
@@ -74,12 +75,12 @@ run = do
 
     
     -- Accept connections and handle them forever
-    forever $ do
+    forever $
+      forkIO $ do
         (clientSocket, clientAddr) <- accept serverSocket        
         BC.putStrLn $ "Accepted connection from " <> BC.pack (show clientAddr) <> "."
         -- Handle the clientSocket as needed...
         req <- recv clientSocket req_size_limit
-        error "lol"
         resp <- handleRequest req
         sendAll clientSocket (BC.pack . show $ resp)
     
