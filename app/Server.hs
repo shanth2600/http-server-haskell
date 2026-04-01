@@ -1,16 +1,22 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE DuplicateRecordFields #-}
+{- HLINT ignore "Use if" -}
 {- HLINT ignore "Use camelCase" -}
 
 module Server where
 
+import Lib (Options (..))
+
 import Control.Concurrent
 import Control.Monad (forever)
+import Control.Monad.Reader
 import qualified Data.ByteString.Char8 as BC
 import Network.Socket
 import Network.Socket.ByteString (sendAll, recv)
 import System.IO (BufferMode (NoBuffering), hSetBuffering, stdout, stderr)
+import System.Directory
+import System.FilePath ((</>))
 
 import Debug.Trace
 
@@ -22,7 +28,12 @@ import Data.Char (isSpace)
 req_size_limit :: Int
 req_size_limit = 4096
 
-processPath :: Request -> FilePath -> IO Response
+type Server a = ReaderT Options IO a
+
+directory :: Server FilePath
+directory = asks optDir
+
+processPath :: Request -> FilePath -> Server Response
 processPath req path
   | path == "/"                     = return okResponse
   | "/echo/" `isPrefixOf` path      = 
@@ -30,6 +41,7 @@ processPath req path
     in return (msgReponse msg)
   | "/user-agent" `isPrefixOf` path =
     return $ handleMaybeMessage req.userAgent
+  | "/files/" `isPrefixOf` path     = handleFiles (strip "/files/" path)
   | otherwise                       = return notFoundResponse
   where
     handleMaybeMessage :: Maybe String -> Response
@@ -40,18 +52,31 @@ processPath req path
     takeUntil p = foldr (\x ys -> x : if p x then [] else ys) []
   
 
+handleFiles :: FilePath -> Server Response
+handleFiles fl = do
+  dir <- directory
+  filExists <- liftIO $ doesFileExist (dir </> fl)
+  case filExists of
+    False -> return notFoundResponse
+    True -> do
+      contents <- liftIO $ readFile (dir </> fl)
+      return $ (msgReponse contents) {
+        httpHeaders = 
+          [ContentType "application/octet-stream",
+           ContentLength (length contents + 2)
+          ] 
+      }
 
-handleRequest :: BC.ByteString -> IO Response
-handleRequest reqStr =
-  trace (show reqStr) $
+handleRequest :: Options -> BC.ByteString -> IO Response
+handleRequest opts reqStr =
   case parseRequest reqStr of
     Left _    -> return notFoundResponse
-    Right req -> processPath req req.reqPath
+    Right req -> runReaderT (processPath req req.reqPath) opts
     
 
 
-run :: IO ()
-run = do
+run :: Options -> IO ()
+run opts = do
     -- Disable output buffering
     hSetBuffering stdout NoBuffering
     hSetBuffering stderr NoBuffering
@@ -81,7 +106,7 @@ run = do
         BC.putStrLn $ "Accepted connection from " <> BC.pack (show clientAddr) <> "."
         -- Handle the clientSocket as needed...
         req <- recv clientSocket req_size_limit
-        resp <- handleRequest req
+        resp <- handleRequest opts req
         sendAll clientSocket (BC.pack . show $ resp)
     
         close clientSocket

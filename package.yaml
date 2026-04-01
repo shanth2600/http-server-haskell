@@ -20,6 +20,10 @@ dependencies:
   - parsec
   - iproute
   - parsers
+  - optparse-applicative
+  - mtl
+  - directory
+  - filepath
 
 executables:
   codecrafters-http-server-exe:
