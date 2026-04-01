@@ -8,11 +8,11 @@ import Options.Applicative
 parseOptions :: Parser Options
 parseOptions =
   Options <$>
-    strOption
+    optional (strOption
       ( long "directory"
       <> metavar "DIRECTORY"
       <> help "Directory path for files to serve"
-      )
+      ))
 
 main :: IO ()
 main = do

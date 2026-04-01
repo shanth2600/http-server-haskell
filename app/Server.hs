@@ -30,7 +30,7 @@ req_size_limit = 4096
 
 type Server a = ReaderT Options IO a
 
-directory :: Server FilePath
+directory :: Server (Maybe FilePath)
 directory = asks optDir
 
 processPath :: Request -> FilePath -> Server Response
@@ -55,17 +55,20 @@ processPath req path
 handleFiles :: FilePath -> Server Response
 handleFiles fl = do
   dir <- directory
-  filExists <- liftIO $ doesFileExist (dir </> fl)
-  case filExists of
-    False -> return notFoundResponse
-    True -> do
-      contents <- liftIO $ readFile (dir </> fl)
-      return $ (msgReponse contents) {
-        httpHeaders = 
-          [ContentType "application/octet-stream",
-           ContentLength (length contents)
-          ] 
-      }
+  case dir of
+    Nothing -> return notFoundResponse 
+    Just dir'-> do
+      filExists <- liftIO $ doesFileExist (dir' </> fl)
+      case filExists of
+        False -> return notFoundResponse
+        True -> do
+          contents <- liftIO $ readFile (dir' </> fl)
+          return $ (msgReponse contents) {
+            httpHeaders = 
+              [ContentType "application/octet-stream",
+              ContentLength (length contents)
+              ] 
+          }
 
 handleRequest :: Options -> BC.ByteString -> IO Response
 handleRequest opts reqStr =

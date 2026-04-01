@@ -2,5 +2,5 @@
 module Lib where
 
 data Options = Options {
-  optDir :: FilePath
+  optDir :: Maybe FilePath
 } deriving Show
