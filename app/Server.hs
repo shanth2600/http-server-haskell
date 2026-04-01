@@ -6,10 +6,11 @@
 
 module Server where
 
-import Lib (Options (..))
+import Lib (Options (..), Server, ServerError (..), directory)
 
 import Control.Concurrent
 import Control.Monad (forever)
+import Control.Monad.Except
 import Control.Monad.Reader
 import qualified Data.ByteString.Char8 as BC
 import Network.Socket
@@ -28,10 +29,6 @@ import Data.Char (isSpace)
 req_size_limit :: Int
 req_size_limit = 4096
 
-type Server a = ReaderT Options IO a
-
-directory :: Server (Maybe FilePath)
-directory = asks optDir
 
 processPath :: Request -> FilePath -> Server Response
 processPath req path
@@ -54,27 +51,39 @@ processPath req path
 
 handleFiles :: FilePath -> Server Response
 handleFiles fl = do
-  dir <- directory
-  case dir of
-    Nothing -> return notFoundResponse 
-    Just dir'-> do
-      filExists <- liftIO $ doesFileExist (dir' </> fl)
-      case filExists of
-        False -> return notFoundResponse
-        True -> do
-          contents <- liftIO $ readFile (dir' </> fl)
-          return $ (msgReponse contents) {
-            httpHeaders = 
-              [ContentType "application/octet-stream",
-              ContentLength (length contents)
-              ] 
-          }
+  dir <- handleDirectoryOpt
+  let fullPath = dir </> fl
+  guardFileExists fullPath
+  contents <- liftIO $ readFile fullPath
+  return $ (msgReponse contents) {
+    httpHeaders = 
+      [ContentType "application/octet-stream",
+       ContentLength (length contents)
+      ] 
+  }
+    where
+      guardFileExists :: FilePath -> Server ()
+      guardFileExists filePath = do
+        filExists <- liftIO $ doesFileExist filePath
+        if filExists then return () else throwError FileNotFoundError
+      handleDirectoryOpt :: Server FilePath
+      handleDirectoryOpt = 
+        directory >>= 
+          maybe (throwError FileNotFoundError) return
+        
+          
 
 handleRequest :: Options -> BC.ByteString -> IO Response
 handleRequest opts reqStr =
   case parseRequest reqStr of
     Left _    -> return notFoundResponse
-    Right req -> runReaderT (processPath req req.reqPath) opts
+    Right req -> runServer (processPath req req.reqPath)
+  where
+    runServer server = do
+      res <- runReaderT (runExceptT server) opts
+      case res of
+        Left _ -> return notFoundResponse
+        Right res' -> return res'
     
 
 
