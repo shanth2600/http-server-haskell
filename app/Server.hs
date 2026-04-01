@@ -63,7 +63,7 @@ handleFiles fl = do
       return $ (msgReponse contents) {
         httpHeaders = 
           [ContentType "application/octet-stream",
-           ContentLength (length contents + 2)
+           ContentLength (length contents)
           ] 
       }
 
