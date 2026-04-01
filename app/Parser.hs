@@ -78,7 +78,10 @@ reqPath' = do
 header' :: Parser Header
 header' = 
   try (ContentType <$> (string "Content-Type: " *> line)) <|>
-  ContentLength <$> (string "Content-Length: " *> (read <$> line) <* string "\r\n")
+  ContentLength <$> (string "Content-Length: " *> (read <$> line))
+
+headers' :: Parser [Header]  
+headers' = many header' <* string "\r\n"
 
 request :: Parser Request
 request = do
@@ -88,7 +91,7 @@ request = do
   hostAd <- optionMaybe hostAddr'
   _ <- optionMaybe $ string "Accept: */*\r\n"
   usrAgt <- optionMaybe userAgent'
-  hdrs <- many header'
+  hdrs <- headers'
   body <- many anyChar
   return $
     Request { reqType = reqTy,
