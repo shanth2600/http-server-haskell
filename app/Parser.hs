@@ -78,7 +78,7 @@ reqPath' = do
 header' :: Parser Header
 header' = 
   try (ContentType <$> (string "Content-Type: " *> line)) <|>
-  ContentLength <$> (string "Content-Length: " *> (read <$> line))
+  ContentLength <$> (string "Content-Length: " *> (read <$> line) <* string "\r\n")
 
 request :: Parser Request
 request = do
