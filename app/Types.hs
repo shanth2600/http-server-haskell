@@ -92,11 +92,17 @@ bodyResponse body = res { resBody = Just body }
             [("Content-Type", "application/octet-stream"),
              ("Content-Length", show (length body))]
 
+plainTextBodyResponse :: String -> Response             
+plainTextBodyResponse body = 
+  addResponseHeader 
+    (bodyResponse body)
+    ("Content-Type", "text/plain")
+
 
 msgReponse :: String -> Response
 msgReponse msg = okResponse {
   statusMsg = msg,
-  resHeaders = M.fromList [("Content-Type", "text/plain"), ("Content-Length", show (length msg))]
+  resHeaders = M.empty
 }
 
 notFoundResponse :: Response
