@@ -89,7 +89,7 @@ bodyResponse body = res { resBody = Just body }
   where
     res = addResponseHeaders
             okResponse 
-            [("Content-Type", "text/plain"),
+            [("Content-Type", "application/octet-stream"),
              ("Content-Length", show (length body))]
 
 
