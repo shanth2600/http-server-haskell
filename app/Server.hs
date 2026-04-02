@@ -7,7 +7,7 @@
 
 module Server where
 
-import Lib (Options (..), Server, ServerError (..), directory)
+import Lib
 
 import Control.Concurrent
 import Control.Monad (forever)
@@ -19,6 +19,7 @@ import Network.Socket.ByteString (sendAll, recv)
 import System.IO (BufferMode (NoBuffering), hSetBuffering, stdout, stderr)
 import System.Directory
 import System.FilePath ((</>))
+import qualified Data.Map as M
 
 
 import Types
@@ -26,9 +27,22 @@ import Parser
 import Data.List (isPrefixOf)
 import Data.Char (isSpace)
 import Data.Functor (void)
+import Data.Maybe (fromMaybe)
 
 req_size_limit :: Int
 req_size_limit = 4096
+
+
+servePathWithCompression :: Request -> Server Response
+servePathWithCompression req = 
+  case requestHeader req "Accept-Encoding" of
+    Nothing -> servePath req
+    _       -> do
+      res <- servePath req
+      return $ addResponseHeaders 
+                res 
+                [("Content-Encoding","gzip"),
+                 ("Content-Type", "application/octet-stream")]
 
 
 servePath :: Request -> Server Response
@@ -36,9 +50,9 @@ servePath req
   | path == "/"           = return okResponse
   | matches "/echo/"      = 
     let msg = takeUntil isSpace . strip "/echo/" $ path
-    in return (msgReponse msg)
+    in return (bodyResponse msg)
   | matches "/user-agent" =
-    return $ handleMaybeMessage req.userAgent
+    return $ handleMaybeMessage (requestHeader req "User-Agent")
   | matches "/files/"     = serveFiles req (strip "/files/" path)
   | otherwise             = return notFoundResponse
   where
@@ -61,20 +75,15 @@ serveFiles req fl = do
     GET -> do
       guardFileExists fullPath
       contents <- liftIO $ readFile fullPath
-      return $ (msgReponse contents) {
-        httpHeaders = 
-          [ContentType "application/octet-stream",
-           ContentLength (length contents)
-          ] 
-      }
+      return $ bodyResponse contents
     POST -> do
-      _ <- liftIO $ writeFile fullPath req.reqBody
+      _ <- liftIO $ writeFile fullPath (fromMaybe "" req.reqBody)
       return Response {
         httpVersion = "1.1",
-        httpStatusCode = 201,
-        httpMsg = Just "Created",
-        httpHeaders = [],
-        httpResponse = Nothing
+        statusCode = 201,
+        statusMsg = "Created",
+        resHeaders = M.empty,
+        resBody = Nothing
       }
     _ -> throwError InvalidRequest
     where
@@ -91,7 +100,7 @@ serveFiles req fl = do
 
 handleRequest :: Options -> BC.ByteString -> IO Response
 handleRequest opts reqStr =
-  handle404 (parseRequest reqStr) (runServer . servePath)
+  handle404 (parseRequest reqStr) (runServer . servePathWithCompression)
   where
     runServer server = do
       res <- runReaderT (runExceptT server) opts
@@ -134,4 +143,9 @@ run opts = do
           req <- recv clientSocket req_size_limit
           resp <- handleRequest opts req
           sendAll clientSocket (BC.pack . show $ resp))
-          (const $ close clientSocket)
+          (\r -> do
+              case r of
+                Left e  -> putStrLn $ "client thread failed: " ++ show e
+                Right _ -> pure ()
+              close clientSocket
+          )

@@ -5,23 +5,23 @@ module Types where
 
 import Text.Printf (printf)
 import Data.Maybe (fromMaybe)
-import Network.Socket ( PortNumber )
-import Data.List (intercalate)
+import qualified Data.Map as M
 
-data Header = ContentType String | ContentLength Int
-  deriving Eq
 
-instance Show Header where
-  show (ContentType typ) = "Content-Type: " ++ typ
-  show (ContentLength i) = "Content-Length: " ++ show i
+-- data CompressionScheme = GZIP
+--   deriving Eq
 
-data Response = Response {
-  httpVersion :: String,
-  httpStatusCode :: Int,
-  httpMsg :: Maybe String,
-  httpHeaders :: [Header],
-  httpResponse :: Maybe String
-}
+-- instance Show CompressionScheme where
+--   show GZIP = "gzip"
+
+-- data Header = ContentType String | ContentLength Int | AcceptEncoding CompressionScheme
+--   deriving Eq
+
+-- instance Show Header where
+--   show (ContentType typ) = "Content-Type: " ++ typ
+--   show (ContentLength i) = "Content-Length: " ++ show i
+--   show (AcceptEncoding schm) = "Accept-Encoding: " ++ show schm
+
 
 data RequestType = GET | POST | DELETE deriving (Eq, Show)
 
@@ -29,47 +29,74 @@ data Request = Request {
   reqType :: RequestType,
   reqPath :: FilePath,
   httpVersion :: String,
-  hostAddr :: Maybe (String, PortNumber),
-  userAgent :: Maybe String,
-  httpHeaders :: [Header],
-  mediaType :: String,
-  reqBody :: String
+  reqHeaders :: M.Map String String,
+  reqBody :: Maybe String
 } deriving (Show)
 
+data Response = Response {
+  httpVersion :: String,
+  statusCode :: Int,
+  statusMsg :: String,
+  resHeaders :: M.Map String String,
+  resBody :: Maybe String
+}
 instance Show Response where
   show res =
-    printf "HTTP/%s %d %s\r\n%s\r\n%s\r\n"
+    printf "HTTP/%s %d %s\r\n%s%s"
       res.httpVersion
-      res.httpStatusCode
-      (fromMaybe "" res.httpMsg)
-      (showHeaders res.httpHeaders)
-      (fromMaybe "" res.httpResponse)
+      res.statusCode
+      res.statusMsg
+      (showHeaders res.resHeaders)
+      (fromMaybe "" res.resBody)
 
-showHeaders :: [Header] -> String
-showHeaders = (++ "\r\n") . intercalate "\r\n" . map show
+showHeaders :: M.Map String String -> String
+showHeaders =  concat . (++ ["\r\n"]) . map toHeader . M.toList
+  where
+    toHeader :: (String, String) -> String
+    toHeader (k,v) = k ++ ": " ++ v ++ "\r\n"
 
 
 okResponse :: Response
 okResponse = Response {
   httpVersion = "1.1",
-  httpStatusCode = 200,
-  httpMsg = Just "OK",
-  httpHeaders = [],
-  httpResponse = Nothing
+  statusCode = 200,
+  statusMsg = "OK",
+  resHeaders = M.empty,
+  resBody = Nothing
 }
+
+requestHeader :: Request -> String -> Maybe String
+requestHeader req k = M.lookup k req.reqHeaders
+
+addResponseHeaders :: Response -> [(String,String)] -> Response
+addResponseHeaders res flds = 
+  res {
+    resHeaders = M.union (M.fromList flds) res.resHeaders
+  }
+
+addResponseHeader :: Response -> (String,String) -> Response
+addResponseHeader res (k,v) = addResponseHeaders res [(k,v)]
+
+bodyResponse :: String -> Response
+bodyResponse body = res { resBody = Just body }
+  where
+    res = addResponseHeaders
+            okResponse 
+            [("Content-Type", "text/plain"),
+             ("Content-Length", show (length body))]
 
 
 msgReponse :: String -> Response
 msgReponse msg = okResponse {
-  httpResponse = Just msg,
-  httpHeaders = [ContentType "text/plain", ContentLength (length msg)]
+  statusMsg = msg,
+  resHeaders = M.fromList [("Content-Type", "text/plain"), ("Content-Length", show (length msg))]
 }
 
 notFoundResponse :: Response
 notFoundResponse = Response {
   httpVersion = "1.1",
-  httpStatusCode = 404,
-  httpMsg = Just "Not Found",
-  httpHeaders = [],
-  httpResponse = Nothing
+  statusCode = 404,
+  statusMsg = "Not Found",
+  resHeaders = M.empty,
+  resBody = Nothing
 }

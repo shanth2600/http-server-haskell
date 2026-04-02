@@ -24,6 +24,8 @@ dependencies:
   - mtl
   - directory
   - filepath
+  - containers
+  - split
 
 executables:
   codecrafters-http-server-exe:
