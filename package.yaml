@@ -24,8 +24,10 @@ dependencies:
   - mtl
   - directory
   - filepath
+  - zlib
   - containers
   - split
+  - utf8-string
 
 executables:
   codecrafters-http-server-exe:

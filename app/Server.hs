@@ -14,12 +14,16 @@ import Control.Monad (forever)
 import Control.Monad.Except
 import Control.Monad.Reader
 import qualified Data.ByteString.Char8 as BC
+import qualified Data.ByteString.Lazy as B
+import qualified Data.ByteString.Lazy.Internal as B
+import qualified Data.ByteString.Lazy.UTF8 as B
 import Network.Socket
 import Network.Socket.ByteString (sendAll, recv)
 import System.IO (BufferMode (NoBuffering), hSetBuffering, stdout, stderr)
 import System.Directory
 import System.FilePath ((</>))
 import qualified Data.Map as M
+import Codec.Compression.GZip
 
 
 import Types
@@ -38,13 +42,15 @@ servePathWithCompression req
   | null encs          = servePath req
   | "gzip" `elem` encs =  do
       res <- servePath req
-      return $ addResponseHeaders 
-                res 
-                [("Content-Encoding","gzip"),
-                 ("Content-Type", "application/octet-stream")]
+      let res' = addResponseHeader res ("Content-Encoding","gzip") in
+        return $ compressBody res'
   | otherwise          = return okResponse
   where
     encs = requestEncodings req
+    compressBody :: Response -> Response
+    compressBody res = 
+      let body' = maybe "" (show . compress . B.fromString) res.resBody in
+      res { resBody = Just body' }
 
 
 servePath :: Request -> Server Response
