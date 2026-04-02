@@ -154,5 +154,5 @@ run opts = do
               case r of
                 Left e  -> putStrLn $ "client thread failed: " ++ show e
                 Right _ -> pure ()
-              close clientSocket
+              -- close clientSocket
           )
