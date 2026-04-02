@@ -76,7 +76,7 @@ serveFiles req fl = do
     GET -> do
       guardFileExists fullPath
       contents <- liftIO $ readFile fullPath
-      return $ bodyResponse contents
+      return $ octetBodyResponse contents
     POST -> do
       _ <- liftIO $ writeFile fullPath (fromMaybe "" req.reqBody)
       return Response {

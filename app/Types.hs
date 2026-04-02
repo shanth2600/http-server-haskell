@@ -84,8 +84,8 @@ addResponseHeaders res flds =
 addResponseHeader :: Response -> (String,String) -> Response
 addResponseHeader res (k,v) = addResponseHeaders res [(k,v)]
 
-bodyResponse :: String -> Response
-bodyResponse body = res { resBody = Just body }
+octetBodyResponse :: String -> Response
+octetBodyResponse body = res { resBody = Just body }
   where
     res = addResponseHeaders
             okResponse 
@@ -95,7 +95,7 @@ bodyResponse body = res { resBody = Just body }
 plainTextBodyResponse :: String -> Response             
 plainTextBodyResponse body = 
   addResponseHeader 
-    (bodyResponse body)
+    (octetBodyResponse body)
     ("Content-Type", "text/plain")
 
 
