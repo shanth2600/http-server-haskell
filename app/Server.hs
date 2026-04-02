@@ -149,7 +149,7 @@ run opts = do
         void $ forkFinally ( do
           req <- recv clientSocket req_size_limit
           resp <- handleRequest opts req
-          sendAll clientSocket (BC.pack . show $ resp))
+          sendAll clientSocket (BC.toStrict $ renderResponse resp))
           (\r -> do
               case r of
                 Left e  -> putStrLn $ "client thread failed: " ++ show e

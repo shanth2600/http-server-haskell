@@ -1,5 +1,6 @@
 {-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE DuplicateRecordFields #-}
+{-# LANGUAGE OverloadedStrings #-}
 
 module Types where
 import Lib
@@ -7,6 +8,7 @@ import Text.Printf (printf)
 import Data.Maybe (fromMaybe)
 import qualified Data.Map as M
 import Data.List.Split (splitOn)
+import qualified Data.ByteString.Lazy.UTF8 as B
 
 
 -- data CompressionScheme = GZIP
@@ -39,8 +41,16 @@ data Response = Response {
   statusCode :: Int,
   statusMsg :: String,
   resHeaders :: M.Map String String,
-  resBody :: Maybe String
+  resBody :: Maybe B.ByteString
 }
+
+renderResponse :: Response -> B.ByteString
+renderResponse res =
+  "HTTP/" <> B.fromString res.httpVersion <> " " <> 
+    B.fromString (show res.statusCode) <> " " <>
+    B.fromString res.statusMsg <> "\r\n" <>
+    B.fromString (showHeaders res.resHeaders) <>
+    fromMaybe "" res.resBody
 instance Show Response where
   show res =
     printf "HTTP/%s %d %s\r\n%s%s"
