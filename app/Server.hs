@@ -61,7 +61,7 @@ servePath req
     matches = (`isPrefixOf` path)
     path = req.reqPath
     handleMaybeMessage :: Maybe String -> Response
-    handleMaybeMessage = maybe notFoundResponse msgReponse
+    handleMaybeMessage = maybe notFoundResponse bodyResponse
     strip :: String -> String -> String
     strip pre = drop (length pre)
     takeUntil :: (a -> Bool) -> [a] -> [a]
