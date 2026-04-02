@@ -3,6 +3,7 @@ module Lib where
 
 import Control.Monad.Reader
 import Control.Monad.Except
+import Data.Char (isSpace)
 
 data Options = Options {
   optDir :: Maybe FilePath
@@ -14,3 +15,6 @@ directory :: Server (Maybe FilePath)
 directory = asks optDir
 
 data ServerError = FileNotFoundError | InvalidRequest
+
+trim :: String -> String
+trim = dropWhile isSpace

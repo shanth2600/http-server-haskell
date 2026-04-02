@@ -2,10 +2,11 @@
 {-# LANGUAGE DuplicateRecordFields #-}
 
 module Types where
-
+import Lib
 import Text.Printf (printf)
 import Data.Maybe (fromMaybe)
 import qualified Data.Map as M
+import Data.List.Split (splitOn)
 
 
 -- data CompressionScheme = GZIP
@@ -67,6 +68,12 @@ okResponse = Response {
 
 requestHeader :: Request -> String -> Maybe String
 requestHeader req k = M.lookup k req.reqHeaders
+
+requestEncodings :: Request -> [String]
+requestEncodings req = 
+  case requestHeader req "Accept-Encoding" of
+    Nothing   -> []
+    Just encs -> trim <$> splitOn "," encs
 
 addResponseHeaders :: Response -> [(String,String)] -> Response
 addResponseHeaders res flds = 

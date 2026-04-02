@@ -34,15 +34,16 @@ req_size_limit = 4096
 
 
 servePathWithCompression :: Request -> Server Response
-servePathWithCompression req = 
-  case requestHeader req "Accept-Encoding" of
-    Nothing -> servePath req
-    _       -> do
+servePathWithCompression req
+  | "gzip" `elem` encs =  do
       res <- servePath req
       return $ addResponseHeaders 
                 res 
                 [("Content-Encoding","gzip"),
                  ("Content-Type", "application/octet-stream")]
+  | otherwise          = servePath req
+  where
+    encs = requestEncodings req
 
 
 servePath :: Request -> Server Response

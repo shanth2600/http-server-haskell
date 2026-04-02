@@ -3,6 +3,8 @@
 
 module Parser where
 
+import Lib
+
 import qualified Data.ByteString.Char8 as BC
 import Types
 import Text.Parser.Char
@@ -22,7 +24,6 @@ import Text.Parsec
 import Data.List (intercalate)
 import Data.List.Split (splitOn)
 import qualified Data.Map as M
-import Data.Char (isSpace)
 
 type Parser = Parsec BC.ByteString ()
 
@@ -61,7 +62,6 @@ headers' = do
     toPair [k,v] = return $ Just (k, trim v)
     toPair (k:v) = return $ Just (k, trim . intercalate ":" $ v)
     toPair [] = return Nothing
-    trim = dropWhile isSpace
 
 
 
