@@ -51,7 +51,7 @@ servePath req
   | path == "/"           = return okResponse
   | matches "/echo/"      = 
     let msg = takeUntil isSpace . strip "/echo/" $ path
-    in return (bodyResponse msg)
+    in return (plainTextBodyResponse msg)
   | matches "/user-agent" =
     return $ handleMaybeMessage (requestHeader req "User-Agent")
   | matches "/files/"     = serveFiles req (strip "/files/" path)
