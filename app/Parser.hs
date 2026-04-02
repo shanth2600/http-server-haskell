@@ -14,11 +14,10 @@ import Text.Parsec
       try,
       ParseError,
       sepBy,
-      Parsec,
-      sepBy1
+      Parsec
     )
 
-import Network.Socket ( SockAddr (..), PortNumber )
+import Network.Socket ( PortNumber )
 import Data.List (intercalate)
 import Text.Parser.Combinators (many)
 import Text.Parsec.Combinator (optionMaybe)
@@ -39,8 +38,6 @@ hostAddr' = do
   port <- many1 digit <* try (string "\r\n")
   return (url, read port :: PortNumber)
 
--- 127.0.0.1:4221
--- http://localhost:4221
 
 url' :: Parser String  
 url' = do

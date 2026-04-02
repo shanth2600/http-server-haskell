@@ -25,22 +25,25 @@ import Types
 import Parser
 import Data.List (isPrefixOf)
 import Data.Char (isSpace)
+import Data.Functor (void)
 
 req_size_limit :: Int
 req_size_limit = 4096
 
 
-processPath :: Request -> Server Response
-processPath req
-  | path == "/"                     = return okResponse
-  | "/echo/" `isPrefixOf` path      = 
+servePath :: Request -> Server Response
+servePath req
+  | path == "/"           = return okResponse
+  | matches "/echo/"      = 
     let msg = takeUntil isSpace . strip "/echo/" $ path
     in return (msgReponse msg)
-  | "/user-agent" `isPrefixOf` path =
+  | matches "/user-agent" =
     return $ handleMaybeMessage req.userAgent
-  | "/files/" `isPrefixOf` path     = handleFiles req (strip "/files/" path)
-  | otherwise                       = return notFoundResponse
+  | matches "/files/"     = serveFiles req (strip "/files/" path)
+  | otherwise             = return notFoundResponse
   where
+    matches :: String -> Bool
+    matches = (`isPrefixOf` path)
     path = req.reqPath
     handleMaybeMessage :: Maybe String -> Response
     handleMaybeMessage = maybe notFoundResponse msgReponse
@@ -50,8 +53,8 @@ processPath req
     takeUntil p = foldr (\x ys -> x : if p x then [] else ys) []
   
 
-handleFiles :: Request -> FilePath -> Server Response
-handleFiles req fl = do
+serveFiles :: Request -> FilePath -> Server Response
+serveFiles req fl = do
   dir <- handleDirectoryOpt
   let fullPath = dir </> fl
   case req.reqType of
@@ -88,15 +91,13 @@ handleFiles req fl = do
 
 handleRequest :: Options -> BC.ByteString -> IO Response
 handleRequest opts reqStr =
-  case parseRequest reqStr of
-    Left _    -> return notFoundResponse
-    Right req -> runServer (processPath req)
+  handle404 (parseRequest reqStr) (runServer . servePath)
   where
     runServer server = do
       res <- runReaderT (runExceptT server) opts
-      case res of
-        Left _ -> return notFoundResponse
-        Right res' -> return res'
+      handle404 res return
+    handle404 :: Either a b -> (b -> IO Response) -> IO Response
+    handle404 sum' handler = either (const $ return notFoundResponse) handler sum'
     
 
 
@@ -125,13 +126,12 @@ run opts = do
 
     
     -- Accept connections and handle them forever
-    forever $
-      forkIO $ do
+    forever $ do
         (clientSocket, clientAddr) <- accept serverSocket        
         BC.putStrLn $ "Accepted connection from " <> BC.pack (show clientAddr) <> "."
-        -- Handle the clientSocket as needed...
-        req <- recv clientSocket req_size_limit
-        resp <- handleRequest opts req
-        sendAll clientSocket (BC.pack . show $ resp)
-    
-        close clientSocket
+        -- Handle the clientSocket as needed...'
+        void $ forkFinally ( do
+          req <- recv clientSocket req_size_limit
+          resp <- handleRequest opts req
+          sendAll clientSocket (BC.pack . show $ resp))
+          (const $ close clientSocket)
