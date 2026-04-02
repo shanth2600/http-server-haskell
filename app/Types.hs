@@ -58,7 +58,7 @@ instance Show Response where
       res.statusCode
       res.statusMsg
       (showHeaders res.resHeaders)
-      (fromMaybe "" res.resBody)
+      (B.toString $ fromMaybe "" res.resBody)
 
 showHeaders :: M.Map String String -> String
 showHeaders =  concat . (++ ["\r\n"]) . map toHeader . M.toList
@@ -94,15 +94,15 @@ addResponseHeaders res flds =
 addResponseHeader :: Response -> (String,String) -> Response
 addResponseHeader res (k,v) = addResponseHeaders res [(k,v)]
 
-octetBodyResponse :: String -> Response
+octetBodyResponse :: B.ByteString -> Response
 octetBodyResponse body = res { resBody = Just body }
   where
     res = addResponseHeaders
             okResponse 
             [("Content-Type", "application/octet-stream"),
-             ("Content-Length", show (length body))]
+             ("Content-Length", show (B.length body))]
 
-plainTextBodyResponse :: String -> Response             
+plainTextBodyResponse :: B.ByteString -> Response             
 plainTextBodyResponse body = 
   addResponseHeader 
     (octetBodyResponse body)

@@ -47,9 +47,9 @@ servePathWithCompression req
     encs = requestEncodings req
     compressBody :: Response -> Response
     compressBody res = 
-      let body' = maybe "" (compress . B.fromString) res.resBody 
+      let body' = maybe "" compress res.resBody 
           res' = addResponseHeader res ("Content-Length", show (B.length body'))
-      in res' { resBody = Just (B.toString body') }
+      in res' { resBody = Just body' }
 
 
 servePath :: Request -> Server Response
@@ -57,7 +57,7 @@ servePath req
   | path == "/"           = return okResponse
   | matches "/echo/"      = 
     let msg = takeUntil isSpace . strip "/echo/" $ path
-    in return (plainTextBodyResponse msg)
+    in return (plainTextBodyResponse $ B.fromString msg)
   | matches "/user-agent" =
     return $ handleMaybeMessage (requestHeader req "User-Agent")
   | matches "/files/"     = serveFiles req (strip "/files/" path)
@@ -67,7 +67,7 @@ servePath req
     matches = (`isPrefixOf` path)
     path = req.reqPath
     handleMaybeMessage :: Maybe String -> Response
-    handleMaybeMessage = maybe notFoundResponse plainTextBodyResponse
+    handleMaybeMessage = maybe notFoundResponse (plainTextBodyResponse . B.fromString)
     strip :: String -> String -> String
     strip pre = drop (length pre)
     takeUntil :: (a -> Bool) -> [a] -> [a]
@@ -81,8 +81,8 @@ serveFiles req fl = do
   case req.reqType of
     GET -> do
       guardFileExists fullPath
-      contents <- liftIO $ readFile fullPath
-      return $ octetBodyResponse contents
+      contents <- liftIO $ BC.readFile fullPath
+      return $ octetBodyResponse (BC.fromStrict contents)
     POST -> do
       _ <- liftIO $ writeFile fullPath (fromMaybe "" req.reqBody)
       return Response {
