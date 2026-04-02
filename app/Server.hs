@@ -14,8 +14,6 @@ import Control.Monad (forever)
 import Control.Monad.Except
 import Control.Monad.Reader
 import qualified Data.ByteString.Char8 as BC
-import qualified Data.ByteString.Lazy as B
-import qualified Data.ByteString.Lazy.Internal as B
 import qualified Data.ByteString.Lazy.UTF8 as B
 import Network.Socket
 import Network.Socket.ByteString (sendAll, recv)
@@ -49,7 +47,7 @@ servePathWithCompression req
     encs = requestEncodings req
     compressBody :: Response -> Response
     compressBody res = 
-      let body' = maybe "" (show . compress . B.fromString) res.resBody in
+      let body' = maybe "" (B.toString . compress . B.fromString) res.resBody in
       res { resBody = Just body' }
 
 
