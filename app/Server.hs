@@ -47,8 +47,9 @@ servePathWithCompression req
     encs = requestEncodings req
     compressBody :: Response -> Response
     compressBody res = 
-      let body' = maybe "" (B.toString . compress . B.fromString) res.resBody in
-      res { resBody = Just body' }
+      let body' = maybe "" (compress . B.fromString) res.resBody 
+          res' = addResponseHeader res ("Content-Length", show (B.length body'))
+      in res' { resBody = Just (B.toString body') }
 
 
 servePath :: Request -> Server Response
