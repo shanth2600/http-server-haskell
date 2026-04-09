@@ -50,7 +50,7 @@ servePathWithCompression req
     compressBody :: Response -> Response
     compressBody res = 
       let body' = maybe "" compress res.resBody 
-          res' = addResponseHeader res ("Content-Length", show (B.length body'))
+          res' = addResponseHeader res ("Content-Length", show (B.length body' + 1))
       in res' { resBody = Just body' }
 
 
