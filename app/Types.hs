@@ -10,7 +10,7 @@ import qualified Data.Map as M
 import Data.List.Split (splitOn)
 import qualified Data.ByteString.Lazy.UTF8 as B
 
-data HTTPAction = HTTPRespond Response | HTTPCloseConnection
+data HTTPAction = HTTPRespond Response | HTTPCloseConnection Response
 
 data RequestType = GET | POST | DELETE deriving (Eq, Show)
 

@@ -32,6 +32,8 @@ import Data.Functor (void)
 import Data.Maybe (fromMaybe)
 
 import Debug.Trace
+import Control.Monad.RWS (RWST(..), modify)
+import Data.Tuple.Extra (fst3)
 
 req_size_limit :: Int
 req_size_limit = 4096
@@ -110,7 +112,7 @@ serveFiles req fl = do
 handleClose :: Request -> Server ()          
 handleClose req = 
   case requestHeader req "Connection" of
-    Just "close" -> throwError CloseConnection
+    Just "close" -> modify setCloseConnectionFlag
     _            -> return ()
         
           
@@ -120,13 +122,18 @@ handleRequest opts reqStr =
   handle404 (parseRequest reqStr) (runServer . servePathWithCompression)
   where
     runServer server = do
-      res <- runReaderT (runExceptT server) opts
+      (res,flgs,_) <- runRWST (runExceptT server) opts defaultFlags
       case res of
-        Left CloseConnection -> return HTTPCloseConnection
         Left _               -> return $ HTTPRespond notFoundResponse
-        Right res'           -> return $ HTTPRespond res'
+        Right res'           -> return $
+          if flgs.closeConnection
+            then HTTPCloseConnection res'
+            else HTTPRespond res'
     handle404 :: Either a b -> (b -> IO HTTPAction) -> IO HTTPAction
     handle404 sum' handler = either (const $ return (HTTPRespond notFoundResponse)) handler sum'
+    addClosingHeader :: Response -> Response
+    addClosingHeader = (`addResponseHeader` ("Connection","close"))
+
     
     
 
@@ -168,6 +175,7 @@ run opts = do
   where
     handleConnection clientSocket = go
       where 
+        sendResponse response = sendAll clientSocket (BC.toStrict $ renderResponse response)
         go = do 
           req <- recv clientSocket req_size_limit
           if BC.null req
@@ -175,8 +183,8 @@ run opts = do
             else do
               resp <- handleRequest opts req
               case resp of
-                HTTPCloseConnection -> close clientSocket
+                HTTPCloseConnection resp' -> do
+                  sendResponse resp'; close clientSocket
                 HTTPRespond resp'   -> do
-                  sendAll clientSocket (BC.toStrict $ renderResponse resp')
-                  go
+                  sendResponse resp'; go
 
