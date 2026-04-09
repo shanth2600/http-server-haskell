@@ -127,7 +127,7 @@ handleRequest opts reqStr =
         Left _               -> return $ HTTPRespond notFoundResponse
         Right res'           -> return $
           if flgs.closeConnection
-            then HTTPCloseConnection res'
+            then HTTPCloseConnection $ addClosingHeader res'
             else HTTPRespond res'
     handle404 :: Either a b -> (b -> IO HTTPAction) -> IO HTTPAction
     handle404 sum' handler = either (const $ return (HTTPRespond notFoundResponse)) handler sum'
