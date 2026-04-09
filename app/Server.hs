@@ -155,7 +155,14 @@ run opts = do
                       Right _ -> pure ()
                 )
   where
-    handleConnection clientSocket = do
-      req <- recv clientSocket req_size_limit
-      resp <- handleRequest opts req
-      sendAll clientSocket (BC.toStrict $ renderResponse resp)
+    handleConnection clientSocket = go
+      where 
+        go = do 
+          req <- recv clientSocket req_size_limit
+          if BC.null req
+            then close clientSocket
+            else do
+              resp <- handleRequest opts req
+              sendAll clientSocket (BC.toStrict $ renderResponse resp)
+              go
+
