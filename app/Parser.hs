@@ -24,6 +24,7 @@ import Text.Parsec
 import Data.List (intercalate)
 import Data.List.Split (splitOn)
 import qualified Data.Map as M
+import Data.Maybe (mapMaybe)
 
 type Parser = Parsec BC.ByteString ()
 
@@ -55,13 +56,13 @@ reqPath' = do
 headers' :: Parser (M.Map String String)
 headers' = do
   hdrsStr <- manyTill anyChar (try $ string "\r\n\r\n")
-  prs <- mapM (toPair . splitOn ":") . splitOn "\r\n" $ hdrsStr
-  return $ maybe M.empty M.fromList (sequence prs)
+  let prs = mapMaybe (toPair . splitOn ":") (splitOn "\r\n" hdrsStr)
+  return $ M.fromList  prs
   where
-    toPair :: [String] -> Parser (Maybe (String,String))
-    toPair [k,v] = return $ Just (k, trim v)
-    toPair (k:v) = return $ Just (k, trim . intercalate ":" $ v)
-    toPair [] = return Nothing
+    toPair :: [String] -> Maybe (String,String)
+    toPair [k,v] = Just (k, trim v)
+    toPair (k:v) = Just (k, trim . intercalate ":" $ v)
+    toPair [] = Nothing
 
 
 

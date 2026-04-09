@@ -31,6 +31,8 @@ import Data.Char (isSpace)
 import Data.Functor (void)
 import Data.Maybe (fromMaybe)
 
+import Debug.Trace
+
 req_size_limit :: Int
 req_size_limit = 4096
 
@@ -59,6 +61,7 @@ servePath req
     let msg = takeUntil isSpace . strip "/echo/" $ path
     in return (plainTextBodyResponse $ B.fromString msg)
   | matches "/user-agent" =
+    trace (show $ handleMaybeMessage (requestHeader req "User-Agent")) $
     return $ handleMaybeMessage (requestHeader req "User-Agent")
   | matches "/files/"     = serveFiles req (strip "/files/" path)
   | otherwise             = return notFoundResponse
@@ -126,7 +129,6 @@ run opts = do
     -- You can use print statements as follows for debugging, they'll be visible when running tests.
     BC.putStrLn "Logs from your program will appear here"
 
-    -- TODO: Uncomment the code below to pass first stage
     let host = "127.0.0.1"
         port = "4221"
     
@@ -140,19 +142,20 @@ run opts = do
     bind serverSocket $ addrAddress $ head addrInfo
     listen serverSocket 5
 
-    
     -- Accept connections and handle them forever
     forever $ do
         (clientSocket, clientAddr) <- accept serverSocket        
         BC.putStrLn $ "Accepted connection from " <> BC.pack (show clientAddr) <> "."
         -- Handle the clientSocket as needed...'
-        void $ forkFinally ( do
-          req <- recv clientSocket req_size_limit
-          resp <- handleRequest opts req
-          sendAll clientSocket (BC.toStrict $ renderResponse resp))
-          (\r -> do
-              case r of
-                Left e  -> putStrLn $ "client thread failed: " ++ show e
-                Right _ -> pure ()
-              -- close clientSocket
-          )
+        void $ forkFinally 
+                (handleConnection clientSocket)
+                (\r -> do
+                    case r of
+                      Left e  -> putStrLn $ "client thread failed: " ++ show e
+                      Right _ -> pure ()
+                )
+  where
+    handleConnection clientSocket = do
+      req <- recv clientSocket req_size_limit
+      resp <- handleRequest opts req
+      sendAll clientSocket (BC.toStrict $ renderResponse resp)
