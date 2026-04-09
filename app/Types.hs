@@ -10,21 +10,7 @@ import qualified Data.Map as M
 import Data.List.Split (splitOn)
 import qualified Data.ByteString.Lazy.UTF8 as B
 
-
--- data CompressionScheme = GZIP
---   deriving Eq
-
--- instance Show CompressionScheme where
---   show GZIP = "gzip"
-
--- data Header = ContentType String | ContentLength Int | AcceptEncoding CompressionScheme
---   deriving Eq
-
--- instance Show Header where
---   show (ContentType typ) = "Content-Type: " ++ typ
---   show (ContentLength i) = "Content-Length: " ++ show i
---   show (AcceptEncoding schm) = "Accept-Encoding: " ++ show schm
-
+data HTTPAction = HTTPRespond Response | HTTPCloseConnection
 
 data RequestType = GET | POST | DELETE deriving (Eq, Show)
 

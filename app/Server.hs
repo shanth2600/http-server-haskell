@@ -49,7 +49,6 @@ servePathWithCompression req
     encs = requestEncodings req
     compressBody :: Response -> Response
     compressBody res = 
-      trace (show res.resBody ) $
       let body' = maybe "" compress res.resBody 
           res' = addResponseHeader res ("Content-Length", show (B.length body'))
       in res' { resBody = Just body' }
@@ -80,6 +79,7 @@ servePath req
 
 serveFiles :: Request -> FilePath -> Server Response
 serveFiles req fl = do
+  handleClose req
   dir <- handleDirectoryOpt
   let fullPath = dir </> fl
   case req.reqType of
@@ -106,18 +106,28 @@ serveFiles req fl = do
       handleDirectoryOpt = 
         directory >>= 
           maybe (throwError FileNotFoundError) return
+
+handleClose :: Request -> Server ()          
+handleClose req = 
+  case requestHeader req "Connection" of
+    Just "close" -> throwError CloseConnection
+    _            -> return ()
         
           
 
-handleRequest :: Options -> BC.ByteString -> IO Response
+handleRequest :: Options -> BC.ByteString -> IO HTTPAction
 handleRequest opts reqStr =
   handle404 (parseRequest reqStr) (runServer . servePathWithCompression)
   where
     runServer server = do
       res <- runReaderT (runExceptT server) opts
-      handle404 res return
-    handle404 :: Either a b -> (b -> IO Response) -> IO Response
-    handle404 sum' handler = either (const $ return notFoundResponse) handler sum'
+      case res of
+        Left CloseConnection -> return HTTPCloseConnection
+        Left _               -> return $ HTTPRespond notFoundResponse
+        Right res'           -> return $ HTTPRespond res'
+    handle404 :: Either a b -> (b -> IO HTTPAction) -> IO HTTPAction
+    handle404 sum' handler = either (const $ return (HTTPRespond notFoundResponse)) handler sum'
+    
     
 
 
@@ -164,6 +174,9 @@ run opts = do
             then close clientSocket
             else do
               resp <- handleRequest opts req
-              sendAll clientSocket (BC.toStrict $ renderResponse resp)
-              go
+              case resp of
+                HTTPCloseConnection -> close clientSocket
+                HTTPRespond resp'   -> do
+                  sendAll clientSocket (BC.toStrict $ renderResponse resp')
+                  go
 
