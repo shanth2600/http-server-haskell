@@ -9,23 +9,46 @@ module Server where
 
 import Lib
 
-import Control.Concurrent
-import Control.Monad (forever)
-import Control.Monad.Except
-import Control.Monad.Reader
+import Control.Concurrent ( forkFinally ) 
+import Control.Monad.Extra (forever, ifM, (<=<))
+import Control.Monad.Except ( runExceptT, MonadError(throwError), ExceptT )
+import Control.Monad.Reader ( MonadIO(liftIO) )
 import qualified Data.ByteString.Char8 as BC
 import qualified Data.ByteString.Lazy.UTF8 as B
 import Network.Socket
+    ( setSocketOption,
+      accept,
+      bind,
+      listen,
+      socket,
+      close,
+      defaultProtocol,
+      AddrInfo(addrAddress, addrFamily),
+      getAddrInfo,
+      SocketOption(ReuseAddr),
+      SocketType(Stream) )
 import Network.Socket.ByteString (sendAll, recv)
 import System.IO (BufferMode (NoBuffering), hSetBuffering, stdout, stderr)
-import System.Directory
+import System.Directory ( doesFileExist )
 import System.FilePath ((</>))
 import qualified Data.Map as M
-import Codec.Compression.GZip
+import Codec.Compression.GZip ( compress )
 
 
 import Types
-import Parser
+    ( Response(..),
+      Request(reqBody, reqPath, reqType),
+      RequestType(POST, GET),
+      renderResponse,
+      okResponse,
+      requestHeader,
+      requestEncodings,
+      addResponseHeader,
+      octetBodyResponse,
+      plainTextBodyResponse,
+      notFoundResponse,
+      HTTPAction(..) )
+import Parser ( parseRequest )
 import Data.List (isPrefixOf)
 import Data.Char (isSpace)
 import Data.Functor (void)
@@ -33,11 +56,21 @@ import Data.Maybe (fromMaybe)
 
 import Debug.Trace
 import Control.Monad.RWS (RWST(..), modify)
-import Data.Tuple.Extra (fst3)
+
 
 req_size_limit :: Int
 req_size_limit = 4096
 
+preProcess :: Request -> Server Request
+preProcess req =
+  handleClose req >> return req
+
+
+handleClose :: Request -> Server ()          
+handleClose req =
+  case requestHeader req "Connection" of
+    Just "close" -> modify setCloseConnectionFlag
+    _            -> return ()
 
 servePathWithCompression :: Request -> Server Response
 servePathWithCompression req
@@ -81,7 +114,6 @@ servePath req
 
 serveFiles :: Request -> FilePath -> Server Response
 serveFiles req fl = do
-  handleClose req
   dir <- handleDirectoryOpt
   let fullPath = dir </> fl
   case req.reqType of
@@ -102,25 +134,22 @@ serveFiles req fl = do
     where
       guardFileExists :: FilePath -> Server ()
       guardFileExists filePath = do
-        fileExists <- liftIO $ doesFileExist filePath
-        if fileExists then return () else throwError FileNotFoundError
+        ifM (liftIO $ doesFileExist filePath)
+          (return ())
+          (throwError FileNotFoundError)
       handleDirectoryOpt :: Server FilePath
       handleDirectoryOpt = 
         directory >>= 
           maybe (throwError FileNotFoundError) return
 
-handleClose :: Request -> Server ()          
-handleClose req = 
-  case requestHeader req "Connection" of
-    Just "close" -> modify setCloseConnectionFlag
-    _            -> return ()
         
           
 
 handleRequest :: Options -> BC.ByteString -> IO HTTPAction
 handleRequest opts reqStr =
-  handle404 (parseRequest reqStr) (runServer . servePathWithCompression)
+  handle404 (parseRequest reqStr) (runServer . (servePathWithCompression <=< preProcess))
   where
+    runServer :: Monad m => ExceptT e (RWST Options w Flags m) Response -> m HTTPAction
     runServer server = do
       (res,flgs,_) <- runRWST (runExceptT server) opts defaultFlags
       case res of
